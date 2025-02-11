@@ -1,0 +1,251 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>client: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/Kilemonn/go-ipc/client/client.go (100.0%)</option>
+				
+				<option value="file1">github.com/Kilemonn/go-ipc/server/server.go (95.0%)</option>
+				
+				<option value="file2">github.com/Kilemonn/go-ipc/server/server_config.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package client
+
+import (
+        "io"
+        "net"
+        "time"
+
+        "github.com/Kilemonn/go-ipc/consts"
+)
+
+// IPCClient which implements the [io.ReadWriteCloser] interface. Effectively wrapping the [net.Conn] object.
+type IPCClient struct {
+        Conn net.Conn
+        // A timeout applied at each read attempt, you can set this to 0 to wait indefinitely to make the call blocking
+        ReadTimeout time.Duration
+}
+
+// NewIPCClient creates a new [IPCClient] connected to the provided channel name.
+func NewIPCClient(ipcChannelName string) (IPCClient, error) <span class="cov8" title="1">{
+        descriptor := consts.ChannelPathPrefix + ipcChannelName + consts.ChannelSocketSuffix
+        conn, err := net.Dial("unix", descriptor)
+        if err != nil </span><span class="cov8" title="1">{
+                return IPCClient{}, err
+        }</span>
+        <span class="cov8" title="1">return NewIPCClientFromConnection(conn), nil</span>
+}
+
+// NewIPCClientFromConnection wraps a [net.Conn], used by the [IPCServer] when accepting new connections.
+func NewIPCClientFromConnection(conn net.Conn) IPCClient <span class="cov8" title="1">{
+        return IPCClient{
+                Conn:        conn,
+                ReadTimeout: consts.DefaultClientReadTimeout,
+        }
+}</span>
+
+// Close wraps [net.Conn.Close].
+func (c IPCClient) Close() error <span class="cov8" title="1">{
+        return c.Conn.Close()
+}</span>
+
+// If [IPCClient.SetReadTimeout] is greater than 0, than a read deadline will be set. Allowing this call to block only for the provided
+// period of time before returning 0, and [io.EOF] if there is no result read in that time.
+func (c IPCClient) Read(b []byte) (n int, err error) <span class="cov8" title="1">{
+        c.Conn.SetDeadline(time.Now().Add(c.ReadTimeout))
+        n, err = c.Conn.Read(b)
+        if err != nil </span><span class="cov8" title="1">{
+                if e, ok := err.(net.Error); ok &amp;&amp; e.Timeout() </span><span class="cov8" title="1">{
+                        // During timeout, we should return EOF
+                        return 0, io.EOF
+                }</span>
+        }
+        <span class="cov8" title="1">return</span>
+}
+
+// Write wraps [net.Conn.Write].
+func (c IPCClient) Write(p []byte) (n int, err error) <span class="cov8" title="1">{
+        return c.Conn.Write(p)
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package server
+
+import (
+        "errors"
+        "net"
+        "os"
+        "strings"
+        "time"
+
+        "github.com/Kilemonn/go-ipc/client"
+        "github.com/Kilemonn/go-ipc/consts"
+)
+
+var (
+        // Invalid channel name, most likely when it only contains white space
+        ErrInvalidChannelName = errors.New("channel name must contain other characters besides whitespace")
+)
+
+type IPCServer struct {
+        IpcChannelName string
+        config         IPCServerConfig
+        listener       *net.UnixListener
+}
+
+// NewIPCServer create a new [IPCServer] at the provided channel name.
+func NewIPCServer(ipcChannelName string, config *IPCServerConfig) (*IPCServer, error) <span class="cov8" title="1">{
+        if len(strings.TrimSpace(ipcChannelName)) == 0 </span><span class="cov8" title="1">{
+                return &amp;IPCServer{}, ErrInvalidChannelName
+        }</span>
+
+        <span class="cov8" title="1">if config == nil </span><span class="cov8" title="1">{
+                config = DefaultIPCServerConfig()
+        }</span>
+        <span class="cov8" title="1">server := &amp;IPCServer{
+                IpcChannelName: ipcChannelName,
+                config:         *config,
+        }
+        return server, server.initialiseServer()</span>
+}
+
+// initialiseServer will setup and listen to the provided ipc channel.
+func (s *IPCServer) initialiseServer() (err error) <span class="cov8" title="1">{
+        descriptor := consts.ChannelPathPrefix + s.IpcChannelName + consts.ChannelSocketSuffix
+        addr, err := net.ResolveUnixAddr("unix", descriptor)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        // If override is enabled we will just remove the descriptor before attempting to listen on it
+        <span class="cov8" title="1">if s.config.Override </span><span class="cov8" title="1">{
+                // Ignoring the error, since if we fail to remove it, its most likely to not exist
+                _ = os.Remove(descriptor)
+        }</span>
+        <span class="cov8" title="1">s.listener, err = net.ListenUnix("unix", addr)
+        return err</span>
+}
+
+// Close wraps [net.UnixListener.Close].
+func (s IPCServer) Close() error <span class="cov8" title="1">{
+        return s.listener.Close()
+}</span>
+
+// Accept acccepts the next incoming connection, the provided
+// timeout can be set to 0 to make this a blocking call.
+func (s IPCServer) Accept(timeOut time.Duration) (client.IPCClient, error) <span class="cov8" title="1">{
+        s.listener.SetDeadline(time.Now().Add(timeOut))
+        conn, err := s.listener.Accept()
+        if err != nil </span><span class="cov8" title="1">{
+                return client.IPCClient{}, err
+        }</span>
+        <span class="cov8" title="1">return client.NewIPCClientFromConnection(conn), nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package server
+
+type IPCServerConfig struct {
+        // If the requested IPC name is already created then this flag will remove and re-create it, otherwise fail if it already exists
+        Override bool
+}
+
+// DefaultIPCServerConfig the config used when [nil] is provided to a new [IPCServer].
+func DefaultIPCServerConfig() *IPCServerConfig <span class="cov8" title="1">{
+        return &amp;IPCServerConfig{}
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
