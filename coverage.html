@@ -57,7 +57,7 @@
 				
 				<option value="file0">github.com/Kilemonn/go-ipc/client/client.go (100.0%)</option>
 				
-				<option value="file1">github.com/Kilemonn/go-ipc/server/server.go (95.0%)</option>
+				<option value="file1">github.com/Kilemonn/go-ipc/server/server.go (94.7%)</option>
 				
 				<option value="file2">github.com/Kilemonn/go-ipc/server/server_config.go (100.0%)</option>
 				
@@ -92,8 +92,7 @@ type IPCClient struct {
 
 // NewIPCClient creates a new [IPCClient] connected to the provided channel name.
 func NewIPCClient(ipcChannelName string) (IPCClient, error) <span class="cov8" title="1">{
-        descriptor := consts.ChannelPathPrefix + ipcChannelName + consts.ChannelSocketSuffix
-        conn, err := net.Dial("unix", descriptor)
+        conn, err := net.Dial("unix", ipcChannelName)
         if err != nil </span><span class="cov8" title="1">{
                 return IPCClient{}, err
         }</span>
@@ -143,7 +142,6 @@ import (
         "time"
 
         "github.com/Kilemonn/go-ipc/client"
-        "github.com/Kilemonn/go-ipc/consts"
 )
 
 var (
@@ -175,15 +173,14 @@ func NewIPCServer(ipcChannelName string, config *IPCServerConfig) (*IPCServer, e
 
 // initialiseServer will setup and listen to the provided ipc channel.
 func (s *IPCServer) initialiseServer() (err error) <span class="cov8" title="1">{
-        descriptor := consts.ChannelPathPrefix + s.IpcChannelName + consts.ChannelSocketSuffix
-        addr, err := net.ResolveUnixAddr("unix", descriptor)
+        addr, err := net.ResolveUnixAddr("unix", s.IpcChannelName)
         if err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
         // If override is enabled we will just remove the descriptor before attempting to listen on it
         <span class="cov8" title="1">if s.config.Override </span><span class="cov8" title="1">{
                 // Ignoring the error, since if we fail to remove it, its most likely to not exist
-                _ = os.Remove(descriptor)
+                _ = os.Remove(s.IpcChannelName)
         }</span>
         <span class="cov8" title="1">s.listener, err = net.ListenUnix("unix", addr)
         return err</span>
